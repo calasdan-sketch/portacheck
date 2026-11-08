@@ -7,7 +7,19 @@ import os
 import sys
 
 from . import __version__
+from .rules import Finding
 from .scan import DEFAULT_PREFIX_LEN, DEFAULT_SKIP, check_files, scan
+
+
+
+def annotation(f: Finding) -> str:
+    """A GitHub Actions workflow command for one finding, escaped per the spec."""
+    def esc(text: str) -> str:
+        return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+    prop = esc(f.path).replace(":", "%3A").replace(",", "%2C")
+    level = "error" if f.severity == "error" else "warning"
+    return f"::{level} file={prop}::{esc(f.detail)}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -55,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"mode: {mode}")
         for f in findings:
             print(f"{f.severity.upper():5} {f.code:16} {f.path}: {f.detail}")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            for f in findings:
+                print(annotation(f))
         verdict = "FAIL" if errors or (args.strict and warns) else "PASS"
         print(f"\n{len(errors)} error(s), {len(warns)} warning(s) — {verdict}")
 

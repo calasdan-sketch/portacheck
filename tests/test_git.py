@@ -152,3 +152,26 @@ def test_tracked_symlink_warns(tmp_path):
     findings = scan(str(repo))[1]
     assert [(f.severity, f.code, f.path) for f in findings] == [("warn", "symlink", "link.txt")]
     assert "core.symlinks" in findings[0].detail
+
+
+def test_github_annotations(tmp_path, monkeypatch, capsys):
+    repo = make_repo(tmp_path)
+    add_index(repo, "lib/aux.py")
+    add_index(repo, "link", mode="120000", content=b"lib")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert main([str(repo)]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert [ln for ln in lines if ln.startswith("::error file=")] == [
+        "::error file=lib/aux.py::'aux.py' collides with the Windows device name AUX"]
+    assert sum(ln.startswith("::warning file=link::") for ln in lines) == 1
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    main([str(repo)])
+    assert "::error" not in capsys.readouterr().out
+
+
+def test_annotation_escaping():
+    from portacheck.cli import annotation
+    from portacheck.rules import Finding
+
+    line = annotation(Finding("error", "x", "a:b,c%.txt", "50%\r\nnext"))
+    assert line == "::error file=a%3Ab%2Cc%25.txt::50%25%0D%0Anext"

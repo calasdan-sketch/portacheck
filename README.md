@@ -59,6 +59,8 @@ The hook runs `portacheck --files <staged files>`: name and length rules on thos
 - run: portacheck . --strict
 ```
 
+On GitHub Actions (`GITHUB_ACTIONS=true`), text output also prints `::error` / `::warning` workflow commands, so findings show as annotations on the PR. They are not printed with `--json`.
+
 Cheap enough to run on every PR: one `git ls-files` call (or one tree walk outside git).
 
 ## Notes
