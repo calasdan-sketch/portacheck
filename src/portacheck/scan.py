@@ -38,15 +38,26 @@ def case_collisions(rel_paths: Iterable[str], touching: Optional[set] = None) ->
     return out
 
 
-def git_paths(root: str) -> Optional[List[str]]:
-    """Tracked paths under ``root`` from ``git ls-files``, or None if git/repo is unavailable."""
+def git_entries(root: str) -> Optional[Dict[str, str]]:
+    """Tracked ``{path: mode}`` under ``root`` from ``git ls-files -s``, or None if git/repo is unavailable."""
     try:
-        res = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True)
+        res = subprocess.run(["git", "-C", root, "ls-files", "-s", "-z"], capture_output=True)
     except OSError:
         return None
     if res.returncode != 0:
         return None
-    return [p for p in res.stdout.decode("utf-8", "surrogateescape").split("\0") if p]
+    out: Dict[str, str] = {}
+    for rec in res.stdout.decode("utf-8", "surrogateescape").split("\0"):
+        if rec:
+            meta, _, path = rec.partition("\t")  # "<mode> <sha> <stage>\t<path>"
+            out[path] = meta.split(" ", 1)[0]
+    return out
+
+
+def git_paths(root: str) -> Optional[List[str]]:
+    """Tracked paths under ``root``, or None if git/repo is unavailable."""
+    entries = git_entries(root)
+    return None if entries is None else list(entries)
 
 
 def _walk(root: str, skip: Sequence[str], follow_symlinks: bool) -> Tuple[List[str], List[str]]:
@@ -113,7 +124,7 @@ def scan(
     paths are checked, so case collisions are seen even on case-insensitive
     disks), else ``filesystem`` (an ``os.walk``).
     """
-    tracked = git_paths(root) if use_git else None
+    tracked = git_entries(root) if use_git else None
     if tracked is not None:
         mode = "git-index"
         files, dirs = _split_tracked(tracked, skip)
@@ -122,6 +133,12 @@ def scan(
         files, dirs = _walk(root, skip, follow_symlinks)
 
     findings = _name_and_length(files, dirs, max_path, prefix_len)
+    for rel in files:
+        if tracked is not None and tracked[rel] == "120000":
+            findings.append(Finding(
+                "warn", "symlink", rel,
+                "tracked symlink: checked out as a plain text file on Windows unless "
+                "core.symlinks and Developer Mode are enabled"))
     findings.extend(case_collisions(dirs + files))
     findings.sort(key=lambda f: (f.severity != "error", f.code, f.path))
     return mode, findings

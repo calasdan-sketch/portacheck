@@ -53,3 +53,9 @@ def test_relpath_checks_every_component():
     assert "invalid_char" in found
     # the path field points at the full relative path for context
     assert all(f.path == "src/aux/data<1>.csv" for f in check_relpath("src/aux/data<1>.csv"))
+
+
+def test_superscript_and_console_reserved_names():
+    for name in ("COM\u00b9.txt", "com\u00b2", "LPT\u00b3.log", "CONIN$", "conout$.txt"):
+        assert codes(check_component(name)) == ["reserved_name"], name
+    assert check_component("COM\u2074.txt") == []  # only superscript 1-3 are reserved

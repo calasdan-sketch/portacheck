@@ -10,6 +10,10 @@ RESERVED = frozenset(
     ["CON", "PRN", "AUX", "NUL"]
     + [f"COM{i}" for i in range(1, 10)]
     + [f"LPT{i}" for i in range(1, 10)]
+    # Microsoft's "Naming Files" page also lists superscript digits 1-3 and the
+    # console handles.
+    + [f"{dev}{sup}" for dev in ("COM", "LPT") for sup in "¹²³"]
+    + ["CONIN$", "CONOUT$"]
 )
 
 INVALID_CHARS = frozenset('<>:"|?*')

@@ -2,10 +2,11 @@
 
 **Your repo works on Windows — until a contributor checks it out on Windows.** Scan any repo for the path hazards that break Windows checkouts, and fail CI before they land:
 
-- **Reserved device names** — `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, in any path component, with or without an extension (`aux.py` is unusable)
+- **Reserved device names** — `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, `COM¹`–`COM³`, `LPT¹`–`LPT³`, `CONIN$`, `CONOUT$`, in any path component, with or without an extension (`aux.py` is unusable)
 - **Invalid characters** — `< > : " | ? *` and control characters in names
 - **Trailing dot or space** — `report.` and `report ` get silently mangled by Windows
 - **Case-insensitive collisions** — `Config.json` and `config.json` can both exist on Linux (and in git) but not in one Windows checkout
+- **Tracked symlinks** (git-index mode only, warning) — Windows checks a symlink out as a plain text file unless `core.symlinks` and Developer Mode are enabled
 - **Unicode normalization collisions** — `café.txt` spelled with a composed `é` (NFC) and with `e` + combining accent (NFD) look identical and are both allowed in git; macOS will not keep both in one checkout (Windows does, so the finding says macOS)
 - **Over-long paths and components** — a checkout path estimated past the 260-char MAX_PATH (directory and file paths, warning; see below) or the 255-char component limit (error)
 

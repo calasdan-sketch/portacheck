@@ -143,3 +143,12 @@ def test_precommit_hook_manifest_ships():
     text = (Path(__file__).resolve().parents[1] / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
     for line in ("id: portacheck", "entry: portacheck --files", "language: python", "pass_filenames: true"):
         assert line in text
+
+
+def test_tracked_symlink_warns(tmp_path):
+    repo = make_repo(tmp_path)
+    add_index(repo, "real.txt")
+    add_index(repo, "link.txt", mode="120000", content=b"real.txt")
+    findings = scan(str(repo))[1]
+    assert [(f.severity, f.code, f.path) for f in findings] == [("warn", "symlink", "link.txt")]
+    assert "core.symlinks" in findings[0].detail
