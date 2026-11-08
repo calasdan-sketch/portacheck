@@ -25,6 +25,7 @@ portacheck . --strict            # warnings (long paths) also fail
 Exit codes: `0` clean, `1` findings, `2` usage error. Output:
 
 ```
+mode: git-index
 ERROR case_collision   src/Config.json: paths differ only by case and cannot coexist on Windows: src/Config.json, src/config.json
 ERROR reserved_name    lib/aux: 'aux' collides with the Windows device name AUX
 WARN  path_length      src/very/deep: directory path is 271 chars (> 260); breaks tools that don't opt into long-path support
@@ -32,7 +33,9 @@ WARN  path_length      src/very/deep: directory path is 271 chars (> 260); break
 2 error(s), 1 warning(s) — FAIL
 ```
 
-`.git`, `node_modules`, virtualenvs and caches are skipped by default; override with repeated `--skip` flags (use `--skip` with a value you fully specify; there is no "add to defaults" mode).
+**What gets scanned.** Inside a git repo, portacheck checks the paths git tracks (`git ls-files`), so untracked build output is ignored and case collisions are caught even on a case-insensitive Windows or macOS disk that cannot hold both names. Outside a repo, or when git is not installed, it walks the filesystem instead. `--fs` forces the walk. The first output line says which: `mode: git-index` or `mode: filesystem`.
+
+`.git`, `node_modules`, virtualenvs and caches are skipped by default in both modes; override with repeated `--skip` flags (use `--skip` with a value you fully specify; there is no "add to defaults" mode).
 
 ## CI
 
@@ -41,7 +44,7 @@ WARN  path_length      src/very/deep: directory path is 271 chars (> 260); break
 - run: portacheck . --strict
 ```
 
-Cheap enough to run on every PR: it's a single tree walk, no subprocesses.
+Cheap enough to run on every PR: one `git ls-files` call (or one tree walk outside git).
 
 ## Notes
 

@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import os
-from typing import Dict, Iterable, List, Sequence
+import subprocess
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .rules import Finding, check_component
 
@@ -31,52 +32,99 @@ def case_collisions(rel_paths: Iterable[str]) -> List[Finding]:
     return out
 
 
+def git_paths(root: str) -> Optional[List[str]]:
+    """Tracked paths under ``root`` from ``git ls-files``, or None if git/repo is unavailable."""
+    try:
+        res = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True)
+    except OSError:
+        return None
+    if res.returncode != 0:
+        return None
+    return [p for p in res.stdout.decode("utf-8", "surrogateescape").split("\0") if p]
+
+
+def _walk(root: str, skip: Sequence[str], follow_symlinks: bool) -> Tuple[List[str], List[str]]:
+    files: List[str] = []
+    dirs: List[str] = []
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=follow_symlinks):
+        dirnames[:] = [d for d in dirnames if d not in skip]
+        for name, bucket in [(d, dirs) for d in dirnames] + [(f, files) for f in filenames]:
+            bucket.append(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
+    return files, dirs
+
+
+def _split_tracked(paths: Iterable[str], skip: Sequence[str]) -> Tuple[List[str], List[str]]:
+    """Files from the index plus every directory prefix they imply."""
+    files: List[str] = []
+    dirs = set()
+    for rel in paths:
+        parts = rel.split("/")
+        if any(part in skip for part in parts):
+            continue
+        files.append(rel)
+        for i in range(1, len(parts)):
+            dirs.add("/".join(parts[:i]))
+    return files, sorted(dirs)
+
+
+def scan(
+    root: str,
+    max_path: int = 260,
+    skip: Sequence[str] = DEFAULT_SKIP,
+    follow_symlinks: bool = False,
+    use_git: bool = True,
+) -> Tuple[str, List[Finding]]:
+    """Scan ``root``; return ``(mode, findings)``.
+
+    Mode is ``git-index`` when ``root`` is inside a git work tree (only tracked
+    paths are checked, so case collisions are seen even on case-insensitive
+    disks), else ``filesystem`` (an ``os.walk``).
+    """
+    tracked = git_paths(root) if use_git else None
+    if tracked is not None:
+        mode = "git-index"
+        files, dirs = _split_tracked(tracked, skip)
+    else:
+        mode = "filesystem"
+        files, dirs = _walk(root, skip, follow_symlinks)
+
+    findings: List[Finding] = []
+    for rel in dirs + files:
+        findings.extend(check_component(rel.rsplit("/", 1)[-1], where=rel))
+
+    abs_root = os.path.abspath(root)
+    long_dirs = set()
+    for rel in dirs:
+        n = len(os.path.join(abs_root, rel))
+        if n > max_path:
+            long_dirs.add(rel)
+            if rel.rpartition("/")[0] not in long_dirs:
+                findings.append(Finding("warn", "path_length", rel,
+                                        f"directory path is {n} chars (> {max_path}); "
+                                        "breaks tools that don't opt into long-path support"))
+    if len(abs_root) > max_path:
+        findings.append(Finding("warn", "path_length", ".",
+                                f"directory path is {len(abs_root)} chars (> {max_path}); "
+                                "breaks tools that don't opt into long-path support"))
+    for rel in files:
+        n = len(os.path.join(abs_root, rel))
+        parent = rel.rpartition("/")[0]
+        if n > max_path and parent not in long_dirs and not (not parent and len(abs_root) > max_path):
+            findings.append(Finding("warn", "path_length", rel,
+                                    f"file path is {n} chars (> {max_path}); "
+                                    "breaks tools that don't opt into long-path support"))
+
+    findings.extend(case_collisions(dirs + files))
+    findings.sort(key=lambda f: (f.severity != "error", f.code, f.path))
+    return mode, findings
+
+
 def scan_tree(
     root: str,
     max_path: int = 260,
     skip: Sequence[str] = DEFAULT_SKIP,
     follow_symlinks: bool = False,
+    use_git: bool = True,
 ) -> List[Finding]:
-    """Scan ``root`` for Windows portability hazards.
-
-    * per-component name rules (reserved names, invalid characters, trailing
-      dot/space, over-long components)
-    * case-insensitive collisions anywhere in the tree (``Foo.md`` vs ``foo.md``
-      cannot coexist in a git checkout on Windows)
-    * absolute path length vs ``max_path`` (warn — the long-path feature can
-      mitigate it, but plenty of tooling still breaks)
-    """
-    findings: List[Finding] = []
-    seen: List[str] = []
-
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=follow_symlinks):
-        dirnames[:] = [d for d in dirnames if d not in skip]
-        for name in list(dirnames) + list(filenames):
-            rel = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
-            findings.extend(check_component(name, where=rel))
-            seen.append(rel)
-
-        abs_dir = os.path.abspath(dirpath)
-        if len(abs_dir) > max_path:
-            findings.append(
-                Finding("warn", "path_length",
-                        os.path.relpath(dirpath, root).replace(os.sep, "/") or ".",
-                        f"directory path is {len(abs_dir)} chars (> {max_path}); "
-                        "breaks tools that don't opt into long-path support")
-            )
-        else:
-            # Directory fits, but a long file name can still push the full
-            # file path over the limit.
-            for name in filenames:
-                abs_file = os.path.join(abs_dir, name)
-                if len(abs_file) > max_path:
-                    findings.append(
-                        Finding("warn", "path_length",
-                                os.path.relpath(abs_file, os.path.abspath(root)).replace(os.sep, "/"),
-                                f"file path is {len(abs_file)} chars (> {max_path}); "
-                                "breaks tools that don't opt into long-path support")
-                    )
-
-    findings.extend(case_collisions(seen))
-    findings.sort(key=lambda f: (f.severity != "error", f.code, f.path))
-    return findings
+    """Findings only; see :func:`scan`."""
+    return scan(root, max_path, skip, follow_symlinks, use_git)[1]

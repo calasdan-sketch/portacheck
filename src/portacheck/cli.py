@@ -7,7 +7,7 @@ import os
 import sys
 
 from . import __version__
-from .scan import DEFAULT_SKIP, scan_tree
+from .scan import DEFAULT_SKIP, scan
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-path", type=int, default=260, help="warn above this absolute path length")
     ap.add_argument("--skip", action="append", help="directory name to skip (repeatable; default: "
                     + ", ".join(DEFAULT_SKIP) + ")")
+    ap.add_argument("--fs", action="store_true",
+                    help="walk the filesystem even inside a git repo (default: tracked files only)")
     ap.add_argument("--strict", action="store_true", help="warnings also fail the run")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--version", action="version", version=f"portacheck {__version__}")
@@ -29,16 +31,17 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     skip = tuple(args.skip) if args.skip is not None else DEFAULT_SKIP
-    findings = scan_tree(args.path, max_path=args.max_path, skip=skip)
+    mode, findings = scan(args.path, max_path=args.max_path, skip=skip, use_git=not args.fs)
     errors = [f for f in findings if f.severity == "error"]
     warns = [f for f in findings if f.severity == "warn"]
 
     if args.json:
         print(json.dumps(
-            {"path": os.path.abspath(args.path), "errors": len(errors), "warnings": len(warns),
+            {"path": os.path.abspath(args.path), "mode": mode, "errors": len(errors), "warnings": len(warns),
              "findings": [f.as_dict() for f in findings]},
             indent=2))
     else:
+        print(f"mode: {mode}")
         for f in findings:
             print(f"{f.severity.upper():5} {f.code:16} {f.path}: {f.detail}")
         verdict = "FAIL" if errors or (args.strict and warns) else "PASS"
