@@ -83,6 +83,14 @@ def test_path_length_warns_not_errors(tmp_path):
     assert all(f.severity == "warn" and f.code == "path_length" for f in findings)
 
 
+def test_long_file_path_in_short_dir_warns(tmp_path):
+    name = "f" * 40 + ".txt"
+    touch(tmp_path, name)
+    threshold = len(os.path.abspath(tmp_path)) + 20
+    findings = scan_tree(str(tmp_path), max_path=threshold)
+    assert [(f.code, f.path) for f in findings] == [("path_length", name)]
+
+
 def test_symlinks_not_followed_by_default(tmp_path):
     target = tmp_path / "real"
     touch(target, "a.txt")

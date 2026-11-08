@@ -64,6 +64,18 @@ def scan_tree(
                         f"directory path is {len(abs_dir)} chars (> {max_path}); "
                         "breaks tools that don't opt into long-path support")
             )
+        else:
+            # Directory fits, but a long file name can still push the full
+            # file path over the limit.
+            for name in filenames:
+                abs_file = os.path.join(abs_dir, name)
+                if len(abs_file) > max_path:
+                    findings.append(
+                        Finding("warn", "path_length",
+                                os.path.relpath(abs_file, os.path.abspath(root)).replace(os.sep, "/"),
+                                f"file path is {len(abs_file)} chars (> {max_path}); "
+                                "breaks tools that don't opt into long-path support")
+                    )
 
     findings.extend(case_collisions(seen))
     findings.sort(key=lambda f: (f.severity != "error", f.code, f.path))
