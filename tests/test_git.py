@@ -84,3 +84,37 @@ def test_git_mode_checks_directory_components(tmp_path):
     add_index(repo, "lib/con/x.py")
     codes = sorted(f.code for f in scan(str(repo))[1])
     assert codes == ["case_collision", "reserved_name"]
+
+
+def long_rel(n):
+    """A relative path of exactly n chars made of 50-char components."""
+    parts, left = [], n
+    while left > 51:
+        parts.append("d" * 50)
+        left -= 51
+    parts.append("f" * left)
+    rel = "/".join(parts)
+    assert len(rel) == n
+    return rel
+
+
+def test_path_length_uses_assumed_checkout_prefix_not_scan_location(tmp_path):
+    short = make_repo(tmp_path)
+    deep = tmp_path / ("x" * 30) / ("y" * 30)
+    deep.mkdir(parents=True)
+    git(deep, "init", "-q")
+    for repo in (short, deep):
+        add_index(repo, long_rel(225))
+        add_index(repo, "ok/" + long_rel(150))
+    assert scan(str(short))[1] == scan(str(deep))[1]
+
+
+def test_path_length_threshold_with_default_prefix(tmp_path):
+    repo = make_repo(tmp_path)
+    warn, fine = long_rel(225), "z/" + long_rel(213)
+    add_index(repo, warn)
+    add_index(repo, fine)
+    findings = scan(str(repo))[1]
+    assert [f.path for f in findings] == [warn]
+    assert "~266 chars assuming a 40-char checkout prefix (--prefix-len)" in findings[0].detail
+    assert scan(str(repo), prefix_len=10)[1] == []

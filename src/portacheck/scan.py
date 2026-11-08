@@ -7,6 +7,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .rules import Finding, check_component
 
+DEFAULT_PREFIX_LEN = 40  # C:\Users\<name>\source\repos\<repo>\ for typical names
 DEFAULT_SKIP = (".git", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".mypy_cache")
 
 
@@ -73,6 +74,7 @@ def scan(
     skip: Sequence[str] = DEFAULT_SKIP,
     follow_symlinks: bool = False,
     use_git: bool = True,
+    prefix_len: int = DEFAULT_PREFIX_LEN,
 ) -> Tuple[str, List[Finding]]:
     """Scan ``root``; return ``(mode, findings)``.
 
@@ -92,27 +94,23 @@ def scan(
     for rel in dirs + files:
         findings.extend(check_component(rel.rsplit("/", 1)[-1], where=rel))
 
-    abs_root = os.path.abspath(root)
+    # Length as a Windows checkout would see it: an assumed checkout prefix
+    # (C:\Users\<name>\source\repos\<repo>\ is ~40 chars) + separator + the
+    # relative path. The scanning machine's own absolute path is irrelevant.
     long_dirs = set()
-    for rel in dirs:
-        n = len(os.path.join(abs_root, rel))
-        if n > max_path:
-            long_dirs.add(rel)
-            if rel.rpartition("/")[0] not in long_dirs:
-                findings.append(Finding("warn", "path_length", rel,
-                                        f"directory path is {n} chars (> {max_path}); "
-                                        "breaks tools that don't opt into long-path support"))
-    if len(abs_root) > max_path:
-        findings.append(Finding("warn", "path_length", ".",
-                                f"directory path is {len(abs_root)} chars (> {max_path}); "
-                                "breaks tools that don't opt into long-path support"))
-    for rel in files:
-        n = len(os.path.join(abs_root, rel))
-        parent = rel.rpartition("/")[0]
-        if n > max_path and parent not in long_dirs and not (not parent and len(abs_root) > max_path):
-            findings.append(Finding("warn", "path_length", rel,
-                                    f"file path is {n} chars (> {max_path}); "
-                                    "breaks tools that don't opt into long-path support"))
+    for kind, group in (("directory", dirs), ("file", files)):
+        for rel in group:
+            n = prefix_len + 1 + len(rel)
+            if n <= max_path:
+                continue
+            if kind == "directory":
+                long_dirs.add(rel)
+            if rel.rpartition("/")[0] in long_dirs:
+                continue  # parent already reported
+            findings.append(Finding(
+                "warn", "path_length", rel,
+                f"{kind} path is ~{n} chars assuming a {prefix_len}-char checkout prefix "
+                f"(--prefix-len); > {max_path} breaks tools that don't opt into long-path support"))
 
     findings.extend(case_collisions(dirs + files))
     findings.sort(key=lambda f: (f.severity != "error", f.code, f.path))
@@ -125,6 +123,7 @@ def scan_tree(
     skip: Sequence[str] = DEFAULT_SKIP,
     follow_symlinks: bool = False,
     use_git: bool = True,
+    prefix_len: int = DEFAULT_PREFIX_LEN,
 ) -> List[Finding]:
     """Findings only; see :func:`scan`."""
-    return scan(root, max_path, skip, follow_symlinks, use_git)[1]
+    return scan(root, max_path, skip, follow_symlinks, use_git, prefix_len)[1]

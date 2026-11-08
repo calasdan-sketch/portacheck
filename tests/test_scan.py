@@ -70,25 +70,24 @@ def test_skip_defaults_and_custom(tmp_path):
 
 
 def test_path_length_warns_not_errors(tmp_path):
-    import os
-
-    # nest just enough to stay creatable (<260) while crossing a small threshold
     deep = tmp_path
     for i in range(3):
         deep = deep / f"lvl{i}-{'x' * 12}"
     touch(deep, "file.txt")
-    threshold = len(os.path.abspath(tmp_path)) + 25
-    findings = scan_tree(str(tmp_path), max_path=threshold)
+    # relative dir path is 17+1+17 = 35 chars; prefix 0 + 1 + 35 > 30
+    findings = scan_tree(str(tmp_path), max_path=30, prefix_len=0)
     assert findings, "expected long-path warnings"
     assert all(f.severity == "warn" and f.code == "path_length" for f in findings)
+    # only the outermost too-long directory is reported, not each child
+    assert [f.path for f in findings] == ["lvl0-xxxxxxxxxxxx/lvl1-xxxxxxxxxxxx"]
 
 
 def test_long_file_path_in_short_dir_warns(tmp_path):
     name = "f" * 40 + ".txt"
     touch(tmp_path, name)
-    threshold = len(os.path.abspath(tmp_path)) + 20
-    findings = scan_tree(str(tmp_path), max_path=threshold)
+    findings = scan_tree(str(tmp_path), max_path=60, prefix_len=20)
     assert [(f.code, f.path) for f in findings] == [("path_length", name)]
+    assert "~65 chars assuming a 20-char checkout prefix" in findings[0].detail
 
 
 def test_symlinks_not_followed_by_default(tmp_path):
@@ -103,21 +102,16 @@ def test_symlinks_not_followed_by_default(tmp_path):
 
 
 def test_cli_exit_codes_and_json(tmp_path, capsys):
-    import os
-
     touch(tmp_path, "ok.txt")
     assert main([str(tmp_path)]) == 0
-    deep = tmp_path
-    for i in range(3):
-        deep = deep / f"lvl{i}-{'d' * 12}"
-    touch(deep, "file.txt")
-    threshold = str(len(os.path.abspath(tmp_path)) + 25)
+    touch(tmp_path, "lvl0-" + "d" * 40, "file.txt")
+    args = [str(tmp_path), "--max-path", "60", "--prefix-len", "10"]
     capsys.readouterr()
-    assert main([str(tmp_path), "--max-path", threshold]) == 0, "warnings alone must not fail"
+    assert main(args) == 0, "warnings alone must not fail"
     capsys.readouterr()
-    assert main([str(tmp_path), "--max-path", threshold, "--strict"]) == 1
+    assert main(args + ["--strict"]) == 1
     capsys.readouterr()
-    assert main([str(tmp_path), "--max-path", threshold, "--json"]) == 0
+    assert main(args + ["--json"]) == 0
     out = capsys.readouterr().out
     assert '"warnings"' in out and "path_length" in out
 

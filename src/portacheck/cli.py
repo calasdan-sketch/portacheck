@@ -7,7 +7,7 @@ import os
 import sys
 
 from . import __version__
-from .scan import DEFAULT_SKIP, scan
+from .scan import DEFAULT_PREFIX_LEN, DEFAULT_SKIP, scan
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,7 +16,10 @@ def main(argv: list[str] | None = None) -> int:
         description="Find repo paths that break Windows checkouts before Windows does.",
     )
     ap.add_argument("path", nargs="?", default=".", help="directory to scan (default: .)")
-    ap.add_argument("--max-path", type=int, default=260, help="warn above this absolute path length")
+    ap.add_argument("--max-path", type=int, default=260, help="warn when the checkout path would exceed this length (default 260)")
+    ap.add_argument("--prefix-len", type=int, default=DEFAULT_PREFIX_LEN,
+                    help="assumed length of the Windows checkout directory, e.g. "
+                         r"C:\Users\<name>\source\repos\<repo>\ (default %(default)s)")
     ap.add_argument("--skip", action="append", help="directory name to skip (repeatable; default: "
                     + ", ".join(DEFAULT_SKIP) + ")")
     ap.add_argument("--fs", action="store_true",
@@ -31,7 +34,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     skip = tuple(args.skip) if args.skip is not None else DEFAULT_SKIP
-    mode, findings = scan(args.path, max_path=args.max_path, skip=skip, use_git=not args.fs)
+    mode, findings = scan(args.path, max_path=args.max_path, skip=skip, use_git=not args.fs,
+                          prefix_len=args.prefix_len)
     errors = [f for f in findings if f.severity == "error"]
     warns = [f for f in findings if f.severity == "warn"]
 

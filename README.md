@@ -6,7 +6,7 @@
 - **Invalid characters** — `< > : " | ? *` and control characters in names
 - **Trailing dot or space** — `report.` and `report ` get silently mangled by Windows
 - **Case-insensitive collisions** — `Config.json` and `config.json` can both exist on Linux (and in git) but not in one Windows checkout
-- **Over-long paths and components** — past the 260-char MAX_PATH (directory and file paths, warning) or the 255-char component limit (error)
+- **Over-long paths and components** — a checkout path estimated past the 260-char MAX_PATH (directory and file paths, warning; see below) or the 255-char component limit (error)
 
 ## Install
 
@@ -28,7 +28,7 @@ Exit codes: `0` clean, `1` findings, `2` usage error. Output:
 mode: git-index
 ERROR case_collision   src/Config.json: paths differ only by case and cannot coexist on Windows: src/Config.json, src/config.json
 ERROR reserved_name    lib/aux: 'aux' collides with the Windows device name AUX
-WARN  path_length      src/very/deep: directory path is 271 chars (> 260); breaks tools that don't opt into long-path support
+WARN  path_length      src/very/deep: directory path is ~271 chars assuming a 40-char checkout prefix (--prefix-len); > 260 breaks tools that don't opt into long-path support
 
 2 error(s), 1 warning(s) — FAIL
 ```
@@ -49,6 +49,7 @@ Cheap enough to run on every PR: one `git ls-files` call (or one tree walk outsi
 ## Notes
 
 - Name rules are pure functions (`check_component`, `check_relpath`) — unit-testable without touching a filesystem; they could back a pre-commit hook for staged paths (none ships here).
+- **Path length is an estimate, not a measurement.** The machine running the scan is usually not where the Windows user checks out, so portacheck does not use its own absolute path. It assumes a checkout directory of `--prefix-len` characters (default 40, about the length of `C:\Users\<name>\source\repos\<repo>\` for a typical name) and adds the relative path. If your contributors clone somewhere deeper, raise `--prefix-len`.
 - Long paths are warnings by default: Windows 10+ can opt into long-path support, but plenty of tooling (old zipper libs, some antivirus hooks, cmd.exe scripts) still truncates. `--strict` makes them fail.
 - Runs anywhere: Linux CI runners catch Windows hazards before a Windows user ever hits them.
 
