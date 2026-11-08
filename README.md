@@ -6,6 +6,7 @@
 - **Invalid characters** — `< > : " | ? *` and control characters in names
 - **Trailing dot or space** — `report.` and `report ` get silently mangled by Windows
 - **Case-insensitive collisions** — `Config.json` and `config.json` can both exist on Linux (and in git) but not in one Windows checkout
+- **Unicode normalization collisions** — `café.txt` spelled with a composed `é` (NFC) and with `e` + combining accent (NFD) look identical and are both allowed in git; macOS will not keep both in one checkout (Windows does, so the finding says macOS)
 - **Over-long paths and components** — a checkout path estimated past the 260-char MAX_PATH (directory and file paths, warning; see below) or the 255-char component limit (error)
 
 ## Install
@@ -26,7 +27,7 @@ Exit codes: `0` clean, `1` findings, `2` usage error. Output:
 
 ```
 mode: git-index
-ERROR case_collision   src/Config.json: paths differ only by case and cannot coexist on Windows: src/Config.json, src/config.json
+ERROR case_collision   src/Config.json: paths differ only by case or Unicode normalization (NFC/NFD) and cannot coexist on Windows: src/Config.json, src/config.json
 ERROR reserved_name    lib/aux: 'aux' collides with the Windows device name AUX
 WARN  path_length      src/very/deep: directory path is ~271 chars assuming a 40-char checkout prefix (--prefix-len); > 260 breaks tools that don't opt into long-path support
 

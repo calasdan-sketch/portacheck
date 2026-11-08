@@ -118,3 +118,22 @@ def test_cli_exit_codes_and_json(tmp_path, capsys):
 
 def test_cli_not_a_directory(tmp_path, capsys):
     assert main([str(tmp_path / "missing")]) == 2
+
+
+def test_unicode_normalization_collision():
+    nfc, nfd = "caf\u00e9.txt", "cafe\u0301.txt"
+    findings = case_collisions([nfc, nfd])
+    assert len(findings) == 1 and findings[0].code == "case_collision"
+    assert nfc in findings[0].detail and nfd in findings[0].detail
+    assert "Unicode normalization (NFC/NFD)" in findings[0].detail
+
+
+def test_unicode_normalization_collision_on_disk(tmp_path):
+    (tmp_path / "caf\u00e9.txt").write_text("x", encoding="utf-8")
+    try:
+        (tmp_path / "cafe\u0301.txt").write_text("y", encoding="utf-8")
+    except OSError:
+        pytest.skip("filesystem normalizes names")
+    if len(os.listdir(tmp_path)) != 2:
+        pytest.skip("filesystem normalizes names")
+    assert [f.code for f in scan_tree(str(tmp_path))] == ["case_collision"]

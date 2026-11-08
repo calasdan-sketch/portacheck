@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import unicodedata
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .rules import Finding, check_component
@@ -12,23 +13,26 @@ DEFAULT_SKIP = (".git", "node_modules", ".venv", "venv", "__pycache__", ".tox", 
 
 
 def case_collisions(rel_paths: Iterable[str]) -> List[Finding]:
-    """Group paths by casefold; groups with more than one original are collisions.
+    """Group paths by NFC-normalized casefold; groups with more than one original are collisions.
 
     Pure — fed any iterable of relative paths, so the logic is testable even on
     case-insensitive filesystems that cannot physically hold both names.
     """
     index: Dict[str, List[str]] = {}
     for rel in rel_paths:
-        index.setdefault(rel.casefold(), []).append(rel)
+        index.setdefault(unicodedata.normalize("NFC", rel).casefold(), []).append(rel)
     out: List[Finding] = []
     for files in index.values():
         originals = sorted(set(files))
         if len(originals) > 1:
-            out.append(
-                Finding("error", "case_collision", originals[0],
-                        "paths differ only by case and cannot coexist on Windows: "
-                        + ", ".join(originals))
-            )
+            if len({unicodedata.normalize("NFC", o) for o in originals}) == 1:
+                # NTFS stores names unnormalized; macOS filesystems do not keep both.
+                why = ("paths differ only by Unicode normalization (NFC/NFD) and cannot "
+                       "coexist on macOS (Windows keeps both): ")
+            else:
+                why = ("paths differ only by case or Unicode normalization (NFC/NFD) and "
+                       "cannot coexist on Windows: ")
+            out.append(Finding("error", "case_collision", originals[0], why + ", ".join(originals)))
     out.sort(key=lambda f: f.path)
     return out
 
