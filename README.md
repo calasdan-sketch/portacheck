@@ -38,6 +38,19 @@ WARN  path_length      src/very/deep: directory path is ~271 chars assuming a 40
 
 `.git`, `node_modules`, virtualenvs and caches are skipped by default in both modes; override with repeated `--skip` flags (use `--skip` with a value you fully specify; there is no "add to defaults" mode).
 
+## pre-commit
+
+```yaml
+- repo: https://github.com/calasdan-sketch/portacheck
+  rev: <commit sha>  # no release tag exists yet
+  hooks:
+    - id: portacheck
+```
+
+The hook runs `portacheck --files <staged files>`: name and length rules on those paths, plus case and normalization collisions against everything git already tracks (so a new `readme.md` collides with a tracked `README.md`). Collisions between files you did not touch are left to a full scan.
+
+**Overlap with pre-commit-hooks.** The free `check-case-conflict` and `check-illegal-windows-names` hooks from pre-commit/pre-commit-hooks already cover case conflicts and most illegal names. portacheck adds checkout path-length estimates and Unicode normalization collisions, and runs as one command in CI. If you already use those hooks, portacheck is the missing half, not a replacement.
+
 ## CI
 
 ```yaml
@@ -49,7 +62,7 @@ Cheap enough to run on every PR: one `git ls-files` call (or one tree walk outsi
 
 ## Notes
 
-- Name rules are pure functions (`check_component`, `check_relpath`) — unit-testable without touching a filesystem; they could back a pre-commit hook for staged paths (none ships here).
+- Name rules are pure functions (`check_component`, `check_relpath`) — unit-testable without touching a filesystem.
 - **Path length is an estimate, not a measurement.** The machine running the scan is usually not where the Windows user checks out, so portacheck does not use its own absolute path. It assumes a checkout directory of `--prefix-len` characters (default 40, about the length of `C:\Users\<name>\source\repos\<repo>\` for a typical name) and adds the relative path. If your contributors clone somewhere deeper, raise `--prefix-len`.
 - Long paths are warnings by default: Windows 10+ can opt into long-path support, but plenty of tooling (old zipper libs, some antivirus hooks, cmd.exe scripts) still truncates. `--strict` makes them fail.
 - Runs anywhere: Linux CI runners catch Windows hazards before a Windows user ever hits them.

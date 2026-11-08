@@ -1,0 +1,6 @@
+- id: portacheck
+  name: portacheck
+  description: Find paths that break Windows (and macOS) checkouts
+  entry: portacheck --files
+  language: python
+  pass_filenames: true

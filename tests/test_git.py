@@ -118,3 +118,28 @@ def test_path_length_threshold_with_default_prefix(tmp_path):
     assert [f.path for f in findings] == [warn]
     assert "~266 chars assuming a 40-char checkout prefix (--prefix-len)" in findings[0].detail
     assert scan(str(repo), prefix_len=10)[1] == []
+
+
+def test_files_mode_collides_with_tracked_paths(tmp_path, monkeypatch, capsys):
+    repo = make_repo(tmp_path)
+    add_index(repo, "README.md")
+    add_index(repo, "docs/guide.md")
+    monkeypatch.chdir(repo)
+    assert main(["--files", "readme.md"]) == 1
+    out = capsys.readouterr().out
+    assert "mode: files" in out and "case_collision" in out
+    assert main(["--files", "ok.txt"]) == 0
+    assert main(["--files", "Docs/new.md"]) == 1  # directory case clash
+    assert main(["--files", "lib/aux.py"]) == 1  # name rules still apply
+    # an existing collision elsewhere in the repo does not fail an unrelated file
+    add_index(repo, "A.txt")
+    add_index(repo, "a.txt")
+    assert main(["--files", "ok.txt"]) == 0
+
+
+def test_precommit_hook_manifest_ships():
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
+    for line in ("id: portacheck", "entry: portacheck --files", "language: python", "pass_filenames: true"):
+        assert line in text

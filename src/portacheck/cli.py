@@ -7,7 +7,7 @@ import os
 import sys
 
 from . import __version__
-from .scan import DEFAULT_PREFIX_LEN, DEFAULT_SKIP, scan
+from .scan import DEFAULT_PREFIX_LEN, DEFAULT_SKIP, check_files, scan
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,6 +24,9 @@ def main(argv: list[str] | None = None) -> int:
                     + ", ".join(DEFAULT_SKIP) + ")")
     ap.add_argument("--fs", action="store_true",
                     help="walk the filesystem even inside a git repo (default: tracked files only)")
+    ap.add_argument("--files", nargs="+", metavar="FILE",
+                    help="check only these repo-relative paths (pre-commit hook mode); "
+                         "collisions are checked against git-tracked paths under PATH")
     ap.add_argument("--strict", action="store_true", help="warnings also fail the run")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--version", action="version", version=f"portacheck {__version__}")
@@ -34,8 +37,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     skip = tuple(args.skip) if args.skip is not None else DEFAULT_SKIP
-    mode, findings = scan(args.path, max_path=args.max_path, skip=skip, use_git=not args.fs,
-                          prefix_len=args.prefix_len)
+    if args.files:
+        mode = "files"
+        findings = check_files(args.files, args.path, max_path=args.max_path, prefix_len=args.prefix_len)
+    else:
+        mode, findings = scan(args.path, max_path=args.max_path, skip=skip, use_git=not args.fs,
+                              prefix_len=args.prefix_len)
     errors = [f for f in findings if f.severity == "error"]
     warns = [f for f in findings if f.severity == "warn"]
 
