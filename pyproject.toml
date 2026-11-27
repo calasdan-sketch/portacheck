@@ -12,10 +12,22 @@ license = "MIT"
 authors = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
 keywords = ["windows", "portability", "git", "filenames", "case-sensitivity", "paths", "ci"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Environment :: Console",
     "Topic :: Software Development :: Quality Assurance",
 ]
+
+[project.urls]
+Homepage = "https://github.com/calasdan-sketch/portacheck"
+Repository = "https://github.com/calasdan-sketch/portacheck"
+Issues = "https://github.com/calasdan-sketch/portacheck/issues"
+Changelog = "https://github.com/calasdan-sketch/portacheck/blob/main/CHANGELOG.md"
 
 [project.scripts]
 portacheck = "portacheck.cli:main"

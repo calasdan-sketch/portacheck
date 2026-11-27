@@ -33,6 +33,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="portacheck",
         description="Find repo paths that break Windows checkouts before Windows does.",
+        epilog="examples:\n"
+               "  portacheck .             scan this repo\n"
+               "  portacheck . --strict    long paths also fail (good for CI)\n"
+               "  portacheck . --json      machine-readable findings\n\n"
+               "exit: 0 clean, 1 findings, 2 usage error",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("path", nargs="?", default=".", help="directory to scan (default: .)")
     ap.add_argument("--max-path", type=int, default=260, help="warn when the checkout path would exceed this length (default 260)")
