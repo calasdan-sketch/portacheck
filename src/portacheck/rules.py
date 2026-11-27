@@ -1,4 +1,5 @@
 """Pure name rules — no filesystem needed, so they are trivially testable."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -32,7 +33,12 @@ class Finding:
     detail: str
 
     def as_dict(self):
-        return {"severity": self.severity, "code": self.code, "path": self.path, "detail": self.detail}
+        return {
+            "severity": self.severity,
+            "code": self.code,
+            "path": self.path,
+            "detail": self.detail,
+        }
 
 
 def check_component(name: str, where: str = "") -> List[Finding]:
@@ -43,24 +49,50 @@ def check_component(name: str, where: str = "") -> List[Finding]:
     stem = name.rstrip(" .").split(".", 1)[0].upper()
     if stem in RESERVED:
         out.append(
-            Finding("error", "reserved_name", where or name,
-                    f"{name!r} collides with the Windows device name {stem}")
+            Finding(
+                "error",
+                "reserved_name",
+                where or name,
+                f"{name!r} collides with the Windows device name {stem}",
+            )
         )
     bad = sorted({c for c in name if c in INVALID_CHARS or ord(c) < 32})
     if bad:
         out.append(
-            Finding("error", "invalid_char", where or name,
-                    f"{name!r} contains character(s) Windows rejects: {' '.join(repr(c) for c in bad)}")
+            Finding(
+                "error",
+                "invalid_char",
+                where or name,
+                f"{name!r} contains character(s) Windows rejects: {' '.join(repr(c) for c in bad)}",
+            )
         )
     if name.endswith(" "):
-        out.append(Finding("error", "trailing_space", where or name,
-                           f"{name!r} ends with a space — Windows silently truncates it"))
+        out.append(
+            Finding(
+                "error",
+                "trailing_space",
+                where or name,
+                f"{name!r} ends with a space — Windows silently truncates it",
+            )
+        )
     elif name.endswith("."):
-        out.append(Finding("error", "trailing_dot", where or name,
-                           f"{name!r} ends with a dot — Windows silently strips it"))
+        out.append(
+            Finding(
+                "error",
+                "trailing_dot",
+                where or name,
+                f"{name!r} ends with a dot — Windows silently strips it",
+            )
+        )
     if utf16_len(name) > 255:
-        out.append(Finding("error", "component_too_long", where or name,
-                           f"component is {utf16_len(name)} UTF-16 units (filesystem limit is 255)"))
+        out.append(
+            Finding(
+                "error",
+                "component_too_long",
+                where or name,
+                f"component is {utf16_len(name)} UTF-16 units (filesystem limit is 255)",
+            )
+        )
     return out
 
 

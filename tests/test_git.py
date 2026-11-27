@@ -1,4 +1,5 @@
 """Git-index mode: scan what git tracks, not what the local filesystem can hold."""
+
 import os
 import subprocess
 
@@ -8,12 +9,19 @@ from portacheck.cli import main
 from portacheck.scan import scan
 
 pytestmark = pytest.mark.skipif(
-    subprocess.run(["git", "--version"], capture_output=True).returncode != 0, reason="git not installed")
+    subprocess.run(["git", "--version"], capture_output=True).returncode != 0,
+    reason="git not installed",
+)
 
 
 def git(repo, *args, stdin=None):
-    return subprocess.run(["git", "-C", str(repo), *args], input=stdin, capture_output=True,
-                          check=True).stdout.decode().strip()
+    return (
+        subprocess.run(
+            ["git", "-C", str(repo), *args], input=stdin, capture_output=True, check=True
+        )
+        .stdout.decode()
+        .strip()
+    )
 
 
 def make_repo(tmp_path):
@@ -26,7 +34,15 @@ def make_repo(tmp_path):
 def add_index(repo, path, mode="100644", content=b"x"):
     """Stage a path without it existing on disk (so A.txt and a.txt both fit, even on NTFS)."""
     sha = git(repo, "hash-object", "-w", "--stdin", stdin=content)
-    git(repo, "-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", f"{mode},{sha},{path}")
+    git(
+        repo,
+        "-c",
+        "core.protectNTFS=false",
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        f"{mode},{sha},{path}",
+    )
 
 
 def test_git_mode_sees_case_collision_the_filesystem_cannot_hold(tmp_path, capsys):
@@ -140,8 +156,15 @@ def test_files_mode_collides_with_tracked_paths(tmp_path, monkeypatch, capsys):
 def test_precommit_hook_manifest_ships():
     from pathlib import Path
 
-    text = (Path(__file__).resolve().parents[1] / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
-    for line in ("id: portacheck", "entry: portacheck --files", "language: python", "pass_filenames: true"):
+    text = (Path(__file__).resolve().parents[1] / ".pre-commit-hooks.yaml").read_text(
+        encoding="utf-8"
+    )
+    for line in (
+        "id: portacheck",
+        "entry: portacheck --files",
+        "language: python",
+        "pass_filenames: true",
+    ):
         assert line in text
 
 
@@ -162,7 +185,8 @@ def test_github_annotations(tmp_path, monkeypatch, capsys):
     assert main([str(repo)]) == 1
     lines = capsys.readouterr().out.splitlines()
     assert [ln for ln in lines if ln.startswith("::error file=")] == [
-        "::error file=lib/aux.py::'aux.py' collides with the Windows device name AUX"]
+        "::error file=lib/aux.py::'aux.py' collides with the Windows device name AUX"
+    ]
     assert sum(ln.startswith("::warning file=link::") for ln in lines) == 1
     monkeypatch.delenv("GITHUB_ACTIONS")
     main([str(repo)])

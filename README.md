@@ -15,7 +15,7 @@ A real run (a throwaway git repo with a case collision and a very deep folder; n
 $ portacheck .
 mode: git-index
 ERROR case_collision   src/Config.json: paths differ only by case or Unicode normalization (NFC/NFD) and cannot coexist on Windows: src/Config.json, src/config.json
-WARN  path_length      src/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout: directory path is ~269 chars assuming a 40-char checkout prefix (--prefix-len); > 260 breaks tools that don't opt into long-path support
+WARN  path_length      src/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout/checkout: directory path is ~269 chars assuming a 40-char checkout prefix (--prefix-len); > 259 breaks tools that don't opt into long-path support (Windows MAX_PATH is 260 including the terminating NUL, so 259 usable chars)
 
 1 error(s), 1 warning(s) — FAIL
 $ echo $?
@@ -41,7 +41,7 @@ $ echo $?
 - **Case-insensitive collisions**: `Config.json` and `config.json` can both exist on Linux (and in git) but not in one Windows checkout
 - **Tracked symlinks** (git-index mode only, warning): Windows checks a symlink out as a plain text file unless `core.symlinks` and Developer Mode are enabled
 - **Unicode normalization collisions**: `café.txt` spelled with a composed `é` (NFC) and with `e` + combining accent (NFD) look identical and are both allowed in git; macOS will not keep both in one checkout (Windows does, so the finding says macOS)
-- **Over-long paths and components**: a checkout path estimated past the 260-char MAX_PATH (directory and file paths, warning; see below) or the 255-char component limit (error)
+- **Over-long paths and components**: a checkout path estimated past the 259 usable characters of MAX_PATH (260 including the terminating NUL) (directory and file paths, warning; see below) or the 255-char component limit (error)
 
 ## Quickstart
 
@@ -85,7 +85,7 @@ Cheap enough to run on every PR: one `git ls-files` call (or one tree walk outsi
 
 ## Limits up front
 
-- **Path length is an estimate, not a measurement.** The machine running the scan is usually not where the Windows user checks out, so portacheck does not use its own absolute path. It assumes a checkout directory of `--prefix-len` characters (default 40, about the length of `C:\Users\<name>\source\repos\<repo>\` for a typical name) and adds the relative path. If your contributors clone somewhere deeper, raise `--prefix-len`.
+- **Path length is an estimate, not a measurement.** The machine running the scan is usually not where the Windows user checks out, so portacheck does not use its own absolute path. It assumes a checkout directory of `--prefix-len` characters (default 40, about the length of `C:\Users\<name>\source\repos\<repo>\` for a typical name) and adds the relative path. If your contributors clone somewhere deeper, raise `--prefix-len`. The limit itself is `--max-path` (default 259: MAX_PATH is 260 including the terminating NUL).
 - Long paths are warnings by default: Windows 10+ can opt into long-path support, but plenty of tooling (old zipper libs, some antivirus hooks, cmd.exe scripts) still truncates. `--strict` makes them fail.
 - Tracked symlinks are reported only in git-index mode.
 - It finds hazards in file and folder names. It does not run your code on Windows.

@@ -1,4 +1,5 @@
 """Name rules are pure functions — test them with names Windows would refuse to create."""
+
 from portacheck.rules import check_component, check_relpath
 
 
@@ -23,7 +24,7 @@ def test_invalid_characters():
     assert "invalid_char" in codes(check_component("what?.py"))
     assert "invalid_char" in codes(check_component("pipe|name"))
     assert "invalid_char" in codes(check_component("star*"))
-    assert "invalid_char" in codes(check_component("quote\""))
+    assert "invalid_char" in codes(check_component('quote"'))
     assert "invalid_char" in codes(check_component("tab\there"))  # control char
     assert check_component("perfectly-fine.py") == []
 
@@ -63,6 +64,6 @@ def test_superscript_and_console_reserved_names():
 
 def test_component_length_counts_utf16_units_like_ntfs():
     # 128 emoji = 128 characters but 256 UTF-16 code units: over the 255 limit
-    assert codes(check_component("\U0001F600" * 128)) == ["component_too_long"]
-    assert check_component("\U0001F600" * 127) == []
+    assert codes(check_component("\U0001f600" * 128)) == ["component_too_long"]
+    assert check_component("\U0001f600" * 127) == []
     assert check_component("a" * 255) == []

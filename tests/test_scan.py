@@ -1,4 +1,5 @@
 """Tree-scan integration tests using real directories (only creatable hazards)."""
+
 import os
 
 import pytest
@@ -141,6 +142,19 @@ def test_unicode_normalization_collision_on_disk(tmp_path):
 
 def test_path_length_counts_utf16_units():
     from portacheck.scan import check_files
-    rel = "\U0001F600" * 100  # 100 chars, 200 UTF-16 units
+
+    rel = "\U0001f600" * 100  # 100 chars, 200 UTF-16 units
     findings = check_files([rel], ".", max_path=240, prefix_len=40)
     assert [f.code for f in findings] == ["path_length"]
+
+
+def test_max_path_default_is_259_usable_chars():
+    from portacheck.scan import check_files
+
+    ok = "a" * 20 + "/" + "b" * 236 + "x"  # 258 chars + 1 separator = 259 chars
+    assert len(ok) + 1 == 259
+    assert check_files([ok], ".", prefix_len=0) == []
+    bad = ok + "y"  # 260 with the terminating NUL: over the limit
+    findings = check_files([bad], ".", prefix_len=0)
+    assert [f.code for f in findings] == ["path_length"]
+    assert "> 259" in findings[0].detail and "terminating NUL" in findings[0].detail

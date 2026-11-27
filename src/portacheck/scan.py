@@ -1,4 +1,5 @@
 """Walk a tree and collect portability findings, including case collisions."""
+
 from __future__ import annotations
 
 import os
@@ -28,11 +29,15 @@ def case_collisions(rel_paths: Iterable[str], touching: Optional[set] = None) ->
         if len(originals) > 1 and (touching is None or touching & set(originals)):
             if len({unicodedata.normalize("NFC", o) for o in originals}) == 1:
                 # NTFS stores names unnormalized; macOS filesystems do not keep both.
-                why = ("paths differ only by Unicode normalization (NFC/NFD) and cannot "
-                       "coexist on macOS (Windows keeps both): ")
+                why = (
+                    "paths differ only by Unicode normalization (NFC/NFD) and cannot "
+                    "coexist on macOS (Windows keeps both): "
+                )
             else:
-                why = ("paths differ only by case or Unicode normalization (NFC/NFD) and "
-                       "cannot coexist on Windows: ")
+                why = (
+                    "paths differ only by case or Unicode normalization (NFC/NFD) and "
+                    "cannot coexist on Windows: "
+                )
             out.append(Finding("error", "case_collision", originals[0], why + ", ".join(originals)))
     out.sort(key=lambda f: f.path)
     return out
@@ -84,7 +89,9 @@ def _split_tracked(paths: Iterable[str], skip: Sequence[str]) -> Tuple[List[str]
     return files, sorted(dirs)
 
 
-def _name_and_length(files: List[str], dirs: List[str], max_path: int, prefix_len: int) -> List[Finding]:
+def _name_and_length(
+    files: List[str], dirs: List[str], max_path: int, prefix_len: int
+) -> List[Finding]:
     findings: List[Finding] = []
     for rel in dirs + files:
         findings.extend(check_component(rel.rsplit("/", 1)[-1], where=rel))
@@ -102,17 +109,23 @@ def _name_and_length(files: List[str], dirs: List[str], max_path: int, prefix_le
                 long_dirs.add(rel)
             if rel.rpartition("/")[0] in long_dirs:
                 continue  # parent already reported
-            findings.append(Finding(
-                "warn", "path_length", rel,
-                f"{kind} path is ~{n} chars assuming a {prefix_len}-char checkout prefix "
-                f"(--prefix-len); > {max_path} breaks tools that don't opt into long-path support"))
+            findings.append(
+                Finding(
+                    "warn",
+                    "path_length",
+                    rel,
+                    f"{kind} path is ~{n} chars assuming a {prefix_len}-char checkout prefix "
+                    f"(--prefix-len); > {max_path} breaks tools that don't opt into long-path support "
+                    f"(Windows MAX_PATH is 260 including the terminating NUL, so 259 usable chars)",
+                )
+            )
 
     return findings
 
 
 def scan(
     root: str,
-    max_path: int = 260,
+    max_path: int = 259,
     skip: Sequence[str] = DEFAULT_SKIP,
     follow_symlinks: bool = False,
     use_git: bool = True,
@@ -135,10 +148,15 @@ def scan(
     findings = _name_and_length(files, dirs, max_path, prefix_len)
     for rel in files:
         if tracked is not None and tracked[rel] == "120000":
-            findings.append(Finding(
-                "warn", "symlink", rel,
-                "tracked symlink: checked out as a plain text file on Windows unless "
-                "core.symlinks and Developer Mode are enabled"))
+            findings.append(
+                Finding(
+                    "warn",
+                    "symlink",
+                    rel,
+                    "tracked symlink: checked out as a plain text file on Windows unless "
+                    "core.symlinks and Developer Mode are enabled",
+                )
+            )
     findings.extend(case_collisions(dirs + files))
     findings.sort(key=lambda f: (f.severity != "error", f.code, f.path))
     return mode, findings
@@ -147,7 +165,7 @@ def scan(
 def check_files(
     paths: Iterable[str],
     root: str = ".",
-    max_path: int = 260,
+    max_path: int = 259,
     prefix_len: int = DEFAULT_PREFIX_LEN,
 ) -> List[Finding]:
     """Check only ``paths`` (e.g. staged files from a pre-commit hook).
@@ -167,7 +185,7 @@ def check_files(
 
 def scan_tree(
     root: str,
-    max_path: int = 260,
+    max_path: int = 259,
     skip: Sequence[str] = DEFAULT_SKIP,
     follow_symlinks: bool = False,
     use_git: bool = True,
