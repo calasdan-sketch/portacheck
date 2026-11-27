@@ -19,6 +19,11 @@ RESERVED = frozenset(
 INVALID_CHARS = frozenset('<>:"|?*')
 
 
+def utf16_len(text: str) -> int:
+    """Length in UTF-16 code units: how NTFS and MAX_PATH count (an emoji is 2)."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
 @dataclass(frozen=True)
 class Finding:
     severity: str  # "error" | "warn"
@@ -53,9 +58,9 @@ def check_component(name: str, where: str = "") -> List[Finding]:
     elif name.endswith("."):
         out.append(Finding("error", "trailing_dot", where or name,
                            f"{name!r} ends with a dot — Windows silently strips it"))
-    if len(name) > 255:
+    if utf16_len(name) > 255:
         out.append(Finding("error", "component_too_long", where or name,
-                           f"component is {len(name)} chars (filesystem limit is 255)"))
+                           f"component is {utf16_len(name)} UTF-16 units (filesystem limit is 255)"))
     return out
 
 

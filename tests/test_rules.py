@@ -59,3 +59,10 @@ def test_superscript_and_console_reserved_names():
     for name in ("COM\u00b9.txt", "com\u00b2", "LPT\u00b3.log", "CONIN$", "conout$.txt"):
         assert codes(check_component(name)) == ["reserved_name"], name
     assert check_component("COM\u2074.txt") == []  # only superscript 1-3 are reserved
+
+
+def test_component_length_counts_utf16_units_like_ntfs():
+    # 128 emoji = 128 characters but 256 UTF-16 code units: over the 255 limit
+    assert codes(check_component("\U0001F600" * 128)) == ["component_too_long"]
+    assert check_component("\U0001F600" * 127) == []
+    assert check_component("a" * 255) == []

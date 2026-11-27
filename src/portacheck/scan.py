@@ -6,7 +6,7 @@ import subprocess
 import unicodedata
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .rules import Finding, check_component
+from .rules import Finding, check_component, utf16_len
 
 DEFAULT_PREFIX_LEN = 40  # C:\Users\<name>\source\repos\<repo>\ for typical names
 DEFAULT_SKIP = (".git", "node_modules", ".venv", "venv", "__pycache__", ".tox", ".mypy_cache")
@@ -95,7 +95,7 @@ def _name_and_length(files: List[str], dirs: List[str], max_path: int, prefix_le
     long_dirs = set()
     for kind, group in (("directory", dirs), ("file", files)):
         for rel in group:
-            n = prefix_len + 1 + len(rel)
+            n = prefix_len + 1 + utf16_len(rel)
             if n <= max_path:
                 continue
             if kind == "directory":

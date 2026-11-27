@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "portacheck"
-version = "0.1.1"
+version = "0.1.2"
 description = "Scan a repo for paths that break Windows checkouts: reserved names, invalid characters, case collisions, long paths"
 readme = "README.md"
 requires-python = ">=3.9"

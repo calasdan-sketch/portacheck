@@ -137,3 +137,10 @@ def test_unicode_normalization_collision_on_disk(tmp_path):
     if len(os.listdir(tmp_path)) != 2:
         pytest.skip("filesystem normalizes names")
     assert [f.code for f in scan_tree(str(tmp_path))] == ["case_collision"]
+
+
+def test_path_length_counts_utf16_units():
+    from portacheck.scan import check_files
+    rel = "\U0001F600" * 100  # 100 chars, 200 UTF-16 units
+    findings = check_files([rel], ".", max_path=240, prefix_len=40)
+    assert [f.code for f in findings] == ["path_length"]
