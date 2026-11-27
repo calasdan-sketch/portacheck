@@ -22,6 +22,13 @@ def annotation(f: Finding) -> str:
     return f"::{level} file={prop}::{esc(f.detail)}"
 
 
+def _safe_streams() -> None:
+    """Odd file names must never crash the report on a legacy console encoding."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="portacheck",
@@ -43,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--version", action="version", version=f"portacheck {__version__}")
     args = ap.parse_args(argv)
+    _safe_streams()
 
     if not os.path.isdir(args.path):
         print(f"portacheck: not a directory: {args.path}", file=sys.stderr)
