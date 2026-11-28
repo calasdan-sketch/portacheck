@@ -9,7 +9,7 @@ description = "Scan a repo for paths that break Windows checkouts: reserved name
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-authors = [{ name = "Calas Automations Inc.", email = "calasdan-sketch@users.noreply.github.com" }]
+authors = [{ name = "Calas Automations Inc.", email = "office@calasautomations.com" }]
 keywords = ["windows", "portability", "git", "filenames", "case-sensitivity", "paths", "ci"]
 classifiers = [
     "Development Status :: 3 - Alpha",
